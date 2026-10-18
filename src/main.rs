@@ -176,7 +176,51 @@ impl Poly1305 {
 	}
 	// Streams choosen length mesaages bytes to the poly1306=5 state.
 	pub fn update(&mut self,mut data: &[u8]) {
-		// Fill existing partial
+		// Fill existing partial buffer first 
+		if self.buffer_len > 0 {
+			let needed = 16 - self.buffer_len;
+			if data.len() < needed {
+				self.buffer[self.buffer_len..self.buffer_len + data.len()].copy_from_slice(data);
+				self.buffer_len += data.len();
+				return;
+			}
+			self.buffer[self.buffer_len..16].copy_from_slice(&data[..needed]);
+			// now apped as fullblock
+			let full_block = self.buffer;
+			// now pass it to the process funciton 
+			self.process_block(&full_block,1 << 24);
+			self.buffer_len = 0;
+			data = &data[needed..];
+		}
+		
+		// process all complete 16 byte chunks directly 
+		while data.len() >= 16 {
+			let mut block = [0u8;16];
+			block.copy_from_slice(&data[..16]);
+			self.process_block(&block,1 << 24);
+			data = &data[16..];
+		}
+		
+		// Store remianing trailing bytes ( < 16)
+		if !data.is_empty() {
+			self.buffer[..data.len()].copy_from_slice(data);
+			self.buffer_len = data.len();
+		}
+	}
+	/// Consumes the State and produces the final 16 byte authentication tag.
+	pub fn finalize(mut self) -> [u8;16] {
+		// Process any remaining partial block with a '0x01' byte immediately after data
+		if self.buffer_len > 0 {
+			let mut last_block = [0u8;16];
+			last_block[..self.buffer_len].copy_from_slice(&self.buffer[..self.buffer_len]);
+			last_block[self.buffer_len] = 0x01;
+			self.process_block(&last_block,0);
+			volatile_zeroize_bytes(&mut last_block);
+		}
+		
+		// Full carry propagation across all 5 limbs 
+		
+
 
 }
 
