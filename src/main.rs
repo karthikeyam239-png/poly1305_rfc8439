@@ -56,4 +56,48 @@ pub struct Poly1305 {
 	buffer_len:usize,
 }
 
+/// now we are creatng main things
+impl Poly1305 {
+	/// Initiailzes Poly1305 from a 32-byte one-time key;
+	/// - 'key[0..16] : Clamped  mulitpiler 'r'
+	/// - key[16..32] this will have Secret pad 's'
+	/// function for creating new poly1305 by key
+	pub fn new(key:&[u8;32]) -> Self {
+		// now load 'r' as four littel-endian u32 words and apply RFC 8439 section 2.5 clamping
+		let t0 = u32::from_le_bytes([key[0],key[1],key[2],[key[3]]) & 0x0fff_ffff;
+		let t1 = u32::from_le_bytes([key[4],key[5],key[6],key[7]]) & 0x0fff_fffc;
+		let t2 = u32::from_le_bytes([key[8],key[9],key[10],key[11]]) & 0x0fff_fffc;
+		let t3 = u32::from_le_bytes([key[12],key[13],key[14],key[15]) & 0x0fff_fffc;
+		
+		// Split 128-bit channel 'r' inot five 26-bit limbs (5 * 26 = 130 bits)
+		let r0 = t0 & 0x03ff_ffff;
+		let r1 = ((t0 >> 26 ) | (t1 << 6)) & 0x03ff_ffff;
+		let r2 = ((t1 >> 20) | (t2 << 12)) & 0x03ff_ffff;
+		let r3 = ((t2 >> 14) | (t3 << 18)) & 0x03ff_ffff;
+		let r4 = t3 >> 8;
+		
+		let r = [r0,r1,r2,r3,r4];
+		let r5 = [r1 * 5,r2 * 5,r3 *5,r4 5];
+		
+		// now load 's' as four 32 bit little-endian words
+		//they are unclamped
+		let s = [
+			u32::from_le_bytes([key[16],key[17],key[18],key[19]]),
+			u32::from_le_bytes([key[20],key[21],key[22],key[23]]),
+			u32::from_le_bytes([key[24],key[25],key[26],key[27]]),
+			u32::from_le_bytes([key[28],key[29],key[30],key[31]]),
+		];
+		
+		Self {
+			r,
+			r5,
+			s,
+			h:[0u32;5];
+			buffer:[0u8;16],
+			buffer_len:0,
+		}
+	}
+}
+
+
 	
