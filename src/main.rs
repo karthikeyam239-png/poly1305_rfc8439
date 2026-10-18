@@ -55,6 +55,17 @@ pub struct Poly1305 {
 	// this buffer lenght stores the number of bytes currenlt buffered
 	buffer_len:usize,
 }
+// now here use add drop function to remove things safely
+impl Drop for Poly1305 {
+	fn drop(&mut self) {
+		volatile_zeroize_u32(&mut self.r);
+		volatile_zeroize_u32(&mut self.r5);
+		volatile_zeroize_u32(&mut self.s);
+		volatile_zeroize_u32(&mut self.h);
+		volatile_zeroize_bytes(&mut self.buffer);
+	}
+}
+
 
 /// now we are creatng main things
 impl Poly1305 {
@@ -97,6 +108,8 @@ impl Poly1305 {
 			buffer_len:0,
 		}
 	}
+
+	
 }
 
 
