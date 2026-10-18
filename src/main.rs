@@ -110,6 +110,74 @@ impl Poly1305 {
 	}
 
 	
+	/// Processes a single 16-byte block ( streamed final block)
+	/// 'hibit' is '1 << 24' (2^128 for full 16-byte blocks, or '0' for the final partial block
+	/// where the '0x01' padding type has already been placed into 'block[len]'
+	fn process_block(&mut self,block:&[u8;16],hibit:u32) {
+		let t0 = u32::from_le_bytes([block[0],block[1],block[2],block[3]]);
+		let t1 = u32::from_le_bytes([block[4],block[5],block[6],block[7]]);
+		let t2 = u32::from_le_bytes([block[8],block[9],block[10],block[11]]);
+		let t3 = u32::from_le_bytes([block[12],block[13],block[14],block[15]]);
+		
+		// now assign to accumulators 
+		let h0 = (self.h[0] + (t0 & 0x03ff_ffff) as u64;
+		let h1 = (self.h[1] + (((t0 >> 26) | (t1 << 6)) & 0x03ff_ffff)) as u64;
+		let h2 = (self.h[2] + (((t1 >> 20) | (t2 << 12)) & 0x03ff_ffff)) as u64;
+		let h3 = (self.h[3] + (((t2 >> 14) | (t3 << 18)) & 0x03ff_ffff)) as u64;
+		let h4 = (self.h[4] + ((t3 >> 8) | hibit)) as u64;
+		
+		let r0 = self.r[0] as u64;
+		let r1 = self.r[1] as u64;
+		let r2 = self.r[2] as u64;
+		let r3 = self.r[3] as u64;
+		let r4 = self.r[4] as u64;
+		
+		let s1 = self.r5[0] as u64;
+		let s2 = self.r5[1] as u64;
+		let s3 = self.r5[2] as u64;
+		let s4 = self.r5[3] as u64;
+		
+		// Schoolbook Polynomial multiplication 	
+		// mod (2^130 - 5) in u64 without overflow
+		let d0 = h0 * r0 + h1 * s4 + h2 * s3 + h3 * s2 + h4 * s1;
+		let mut  d1 = h0 * r1 + h1 * r0 + h2 * s4 + h3 * s3 + h4 * s2;
+	   	let mut  d2 = h0 * r2 + h1 * r1 + h2 * r0 + h3 * s4 + h4 * s3;
+	   	let mut  d3 = h0 * r3 + h1 * r2 + h2 * r1 + h3 * r0 + h4 * s4;
+	   	let mut  d4 = h0 * r4 + h1 * r3 + h2 * r2 + h3 * r1 + h4 * r0;
+	
+		// now doing carry propagation across 26-bit limbs
+		let mut c:u64;
+		c = d0 >> 26;
+		let mut out0 = (d0 as u32) & 0x03ff_ffff;
+				
+		// now append c to d1
+		d1 += c;
+		c = d1 >> 26;
+		let mut out1 = (d1 as u32) & 0x03ff_fffff;
+		// now appedn to d2
+		d2 += c;
+		c = d2 >> 26;
+		let mut out2 = ((d2 as u32) & 0x03ff_ffff;
+		// noe append to d3
+		d3 += c;
+		c = d3 >> 26;
+		let out3 = ((d3 as u32) & 0x03ff_ffff;
+		d4 += c;
+		c = d4 >> 26;
+		let out4 = ((d4 as u32) & 0x03ff_ffff;
+		
+		// Wrap top carry aorund
+		out0 += (c as u32) * 5;
+		out1 += out0 >> 26;
+		out0 &= 0x03ff_ffff;
+		
+		self.h = [out0,out1,out2,out3,out4];
+
+	}
+	// Streams choosen length mesaages bytes to the poly1306=5 state.
+	pub fn update(&mut self,mut data: &[u8]) {
+		// Fill existing partial
+
 }
 
 
