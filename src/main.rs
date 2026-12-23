@@ -313,6 +313,31 @@ impl Poly1305 {
 
 }
 fn main() {
-	/
+	/// official RFC 8439 SECTION 2.5.2 Test Vector
+	let rfc_one_time_key: [u8;32] = [
+		0x85,0xd6,0xbe,0x78,0x57,0x55,0x6d,0x33,
+		0x7f,0x44,0x52,0xfe,0x42,0xd5,0x06,0xa8,
+		0x01,0x03,0x80,0x8a,0xfb,0x0d,0xb2,0xfd,
+		0x4a,0xbf,0xf6,0xaf,0x41,0x49,0xf5,0x1b,
+		];
+	let message = b"This is me and it's me only";
+	let expected_tag: [u8;16] = [
+		0xa8,0x06,0x1d,0xc1,0x30,0x51,0x36,0xc6,
+		0xc2,0x2b,0x8b,0xaf,0x0c,0x01,0x27,0xa9,
+		];
+	// 1. Oneshot MAC calculation
+	let computed_tag = Poly1305::mac(&rfc_one_time_key);
+	assert!(constant_time_eq_16(&computed_tag,&expected_tag);
+	println!("RFC 8439 SECTION 2.5.2 ONE-SHOT TAG:{:02x?}",computed_tag);
+	//s. Streaming chunked MAC calcualitn(verifies partial block buffering)
+	let mut streaming_poly = Poly1305::new(&rfc_one_time_key);
+	streaming_poly.update(&message[..7]);
+	streaming_poly.update(&message[7..23]);
+	streaming_poly.update(&message[23..]);
+	let streamed_tag = streaming_poly.finalize();
+	assert!(constant_time_eq_16(&streamed_tag,&expected_tag));
+	println!("RFC 8439 SECTION 2.5.2 Streamed tag::Passed");
+}
+
 
 	
