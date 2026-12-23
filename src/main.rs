@@ -219,10 +219,100 @@ impl Poly1305 {
 		}
 		
 		// Full carry propagation across all 5 limbs 
+		let mut h0 = self.h[0];
+		let mut h1 = self.h[1];
+		let mut h2 = self.h[2];
+		let mut h3 = self.h[3];
+		let mut h4 = self.h[4];
 		
+		// 26 limbs
+		let mut c = h1 >> 26;
+		h1 &= 0x03ff_ffff;
+		h2 += c;
+		c = h2 >> 26;
+		h2 &= 0x03ff_ffff;
+		h3 += c;
+		c = h3 >> 26;
+		h3 &= 0x03ff_ffff;
+		h4 += c;
+		c h4 >> 26;
+		h4 &= 0x03ff_ffff;
+		h0 += c * 5;
+		c = h0 >> 26;
+		h0 &= 0x03ff_ffff;
+		h1 += c;
+		
+
+		/// Constant-time conditional subtraction of p = 2 ^ 130 - 5
+		// Compute g = h + 5 - 2^130; if g >= 2^130 (carry bit set),select g instead of h.
+		let mut g0 = h0.wrapping_add(5);
+		c = g0 >> 26;
+		g0 &= 0x03ff_ffff;
+		let mut g1 = h1.wrapping_add(c);
+		c = g1 >> 26;
+		g1 &= 0x03ff_ffff;
+		let mut g2 = h2.wrapping_add(c);
+		c = g2 >> 26;
+		g2 &= 0x03ff_ffff;
+		let mut g3 = h3.wrapping_add(c);
+		c = g3 >> 26;
+		g3 &= 0x03ff_ffff;
+		let mut g4 = h4.wrapping_add(c).wrapping_sub(1 << 26);
+		
+		// if 'h >= 2^130 - 5 ' ,bit 31 of 'g4' is 0 -> mask = 0XFFFF_FFFF;otherwise 0X0000_0000
+		let mask = (g4 >> 31).wrapping_sub(1);
+		g0 &= mask;
+		g1 &= mask;
+		g2 &= mask;
+		g3 &= mask;
+		g4 &= mask;
+		// now inv_mask
+		let inv_mask = !mask;
+		h0 = (h0 & inv_mask) | g0;
+		h1 = (h1 & inv_mask) | g1;
+		h2 = (h2 & inv_mask) | g2;
+		h3 = (h3 & inv_mask) | g3;
+		h4 = (h4 & inv_mask) | g4;
+		// reassmble the lower 128 bits of 'h' into four 32-bit words
+		let f0 = (h0 | (h1 << 26)) as u64;
+		let f1 = ((h1 >> 6) | (h2 << 20)) as u64;
+		let f2 = ((h2 >> 12) | (h3 << 14)) as u64;
+		let f3 = ((h3 >> 18) | (h4 << 8)) as u64;
+		
+		// compute tag = ( h + s) mode 2^128
+		let mut t0 = f0 + (self.s[0] as u64);
+		let mut t1 = f1 + (self.s[1] as u64) + (t0 >> 32);
+		let mut t2 = f2 + (self.s[2] as u64) + (t1 >> 32);
+		let mut t3 = f3 + (self.s[3] as u64) + (t2 >> 32);
+		
+		t0 &= 0xffff_ffff;
+		t1 &= 0xffff_ffff;
+		t2 &= 0xffff_ffff;
+		t3 &= 0xffff_ffff;
+		
+		// now the acutal tag assinging
+		let mut tag = [0u8;16];
+		tag[0..4].copy_from_slice(&(t0 as u32).to_le_bytes());
+		tag[4..8].copy_from_slice(&(t1 as u32).to_le_bytes());
+		tag[8..12].copy_from_slice(&(t2 as u32).to_le_bytes());
+		tag[12..16].copy_from_slice(&(t3 as u32).to_le_bytes());
+		
+		// now return tag
+		tag
+		// nwo ehre self is dropped and aslo fileds r,r5,s,h .... are zeroized.
+	}
+	// one-shot conveinance functoin to compute a 16-byte poly1305 tag
+	pub fn mac(key:&[u8;32],message:&[u8]) -> [u8;16] {
+		let mut poly = Self::new(key);
+		poly.update(message);
+		poly.finalize()
+	}
+
+				
 
 
 }
-
+fn main() {
+	/
 
 	
